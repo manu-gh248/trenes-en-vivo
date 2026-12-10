@@ -173,6 +173,35 @@ function choose(c) {
     `${c.product} ${c.num} · ${stationName.get(c.originId)} ${shortTime(c.depTime)} → ${stationName.get(c.destId)} ${shortTime(c.arrTime)}`;
   $("confirm").hidden = false;
   $("confirm").scrollIntoView({ behavior: "smooth" });
+  showLiveForChoice(c);
+}
+
+// Estado en vivo del tren elegido, preguntado a Renfe en el momento.
+async function showLiveForChoice(c) {
+  const box = $("confirm-live");
+  box.replaceChildren();
+  if ($("date").value !== todayMadrid()) {
+    box.textContent = "📅 Los datos en vivo aparecerán el día del viaje, cuando el tren empiece a circular.";
+    return;
+  }
+  box.textContent = "Consultando a Renfe…";
+  try {
+    const l = await api(`/api/live/${c.num}`);
+    if (chosen !== c) return; // el usuario ya eligió otro tren
+    if (l.canceled) { box.textContent = "❌ Renfe indica que este tren está cancelado."; return; }
+    if (!l.source) {
+      box.textContent = "🕓 Ahora mismo Renfe no da datos de este tren. Suele empezar a darlos cuando el tren arranca desde su primera estación.";
+      return;
+    }
+    const parts = [el("b", { textContent: "Ahora: " }), delayNode(l.delaySec)];
+    const next = l.nextStopId && stationName.get(l.nextStopId);
+    const last = l.lastStopId && stationName.get(l.lastStopId);
+    if (next) parts.push(` · próxima parada: ${next}${l.nextEta ? ` (${hhmm(l.nextEta)})` : ""}`);
+    else if (last) parts.push(` · última estación: ${last}`);
+    box.replaceChildren(...parts);
+  } catch {
+    box.textContent = "No he podido consultar a Renfe ahora mismo.";
+  }
 }
 
 $("btn-search").onclick = async () => {
@@ -286,6 +315,32 @@ function delayNode(sec) {
   return el("span", { className: "late", textContent: `+${m} min de retraso` });
 }
 
+// Bloque "Ahora" de cada seguimiento, con los datos frescos que manda el servidor.
+function liveNode(w) {
+  const l = w.live;
+  const o = w.stops[w.originIdx];
+  const d = w.stops[w.destIdx];
+  if (w.state === "done") return el("div", { className: "hint", textContent: "Seguimiento terminado." });
+  if (!l) return el("div", {}, "Último dato: ", delayNode(w.lastDelaySec));
+  if (l.canceled) return el("div", { className: "live late", textContent: "❌ Tren cancelado" });
+  const box = el("div", { className: "live" });
+  if (l.notStarted || !l.hasLive) {
+    box.append(l.notStarted
+      ? "🕓 Aún no circula. Los datos en vivo llegan cuando arranca desde su primera estación."
+      : "Sin datos en vivo ahora mismo: uso el horario oficial.");
+  } else {
+    box.append(el("b", { textContent: "Ahora: " }), delayNode(l.delaySec));
+    if (l.nextStop) box.append(` · próxima parada: ${l.nextStop}`);
+    else if (l.lastStop) box.append(` · última estación: ${l.lastStop}`);
+  }
+  const lines = [];
+  if (!l.originPassed) lines.push(`Llegada estimada a ${o.name}: ${hhmm(l.estOrigin)}`);
+  lines.push(`Llegada estimada a ${d.name}: ${hhmm(l.estDest)}`);
+  for (const t of lines) box.append(el("div", { textContent: t }));
+  box.append(el("div", { className: "hint", textContent: `Actualizado a las ${hhmm(l.at)}` }));
+  return box;
+}
+
 async function loadWatches() {
   const list = $("watches");
   let watches;
@@ -315,7 +370,7 @@ async function loadWatches() {
         el("span", { className: "title", textContent: `${w.product} ${w.trainNum} · ${date}` }),
         el("span", { className: `badge ${w.state}`, textContent: STATE[w.state] })),
       el("div", { textContent: `${o.name} ${hhmm(o.dep)} → ${d.name} ${hhmm(d.arr)}` }),
-      el("div", {}, "Último dato: ", delayNode(w.lastDelaySec)),
+      liveNode(w),
       el("div", { className: "hint", textContent: `Avisos: ${w.leadOrigin} min antes en salida · ${w.leadDest} min antes en destino` }),
       last ? el("div", { className: "last", textContent: `${hhmm(last.at)} · ${last.title} — ${last.body}` }) : "",
       del);

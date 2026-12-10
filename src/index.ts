@@ -2,9 +2,9 @@
 //  - Sirve la app web (carpeta public/) y una pequeña API en /api/...
 //  - Cada minuto (cron) revisa los seguimientos que toca y manda los avisos.
 
-import { evaluate, type Message, type Watch } from "./monitor";
+import { evaluate, snapshot, type Message, type Watch } from "./monitor";
 import { sendPush, type PushSubscriptionJSON, type VapidKeys } from "./push";
-import { fetchFeeds, liveFor, pad5 } from "./renfe";
+import { fetchFeeds, liveFor, pad5, type Feeds } from "./renfe";
 import { planTrip, type Meta, type TrainFile } from "./schedule";
 
 export interface Env {
@@ -112,7 +112,14 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     if (!validId(deviceId)) return fail("Identificador de dispositivo no válido");
     const { results } = await env.DB.prepare("SELECT data FROM watches WHERE device_id = ? ORDER BY created_at DESC LIMIT 30")
       .bind(deviceId).all<{ data: string }>();
-    return json(results.map((r) => JSON.parse(r.data)));
+    const watches = results.map((r) => JSON.parse(r.data) as StoredWatch);
+    // Datos frescos de Renfe en el momento de abrir la app.
+    const now = nowSec();
+    const feeds = watches.some((w) => w.state !== "done") ? await fetchFeeds(now) : null;
+    return json(watches.map((w) => ({
+      ...w,
+      live: feeds?.ok && w.state !== "done" ? snapshot(w, liveFor(feeds, w.trainNum), now) : null,
+    })));
   }
 
   if (path === "/api/watches" && req.method === "POST") {
@@ -169,7 +176,10 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     };
     await env.DB.prepare("INSERT INTO watches (id, device_id, state, next_check_at, created_at, data) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(w.id, deviceId, w.state, w.nextCheckAt, now, JSON.stringify(w)).run();
-    return json(w, 201);
+    // Primera revisión al instante, con datos frescos de Renfe.
+    const feeds = await fetchFeeds(now);
+    if (feeds.ok) await processWatch(env, w, feeds, now, new Map());
+    return json({ ...w, live: feeds.ok ? snapshot(w, liveFor(feeds, w.trainNum), now) : null }, 201);
   }
 
   const del = /^\/api\/watches\/([A-Za-z0-9-]{16,64})$/.exec(path);
@@ -188,6 +198,30 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   }
 
   return fail("No encontrado", 404);
+}
+
+/** Revisa un seguimiento: decide, manda los avisos que toquen y lo guarda. */
+async function processWatch(
+  env: Env, w: StoredWatch, feeds: Feeds, now: number, subs: Map<string, PushSubscriptionJSON | null>,
+): Promise<void> {
+  const { messages, update } = evaluate(w, liveFor(feeds, w.trainNum), now);
+  Object.assign(w, update);
+  if (messages.length) {
+    if (!subs.has(w.deviceId)) subs.set(w.deviceId, await getSubscription(env, w.deviceId));
+    const sub = subs.get(w.deviceId);
+    if (!sub) {
+      w.state = "done";
+    } else {
+      let alive = true;
+      for (const m of messages) {
+        w.history = [...w.history, { at: now, title: m.title, body: m.body }].slice(-20);
+        if (alive) alive = await notify(env, w.deviceId, sub, m);
+      }
+      if (!alive) return; // dispositivo y seguimientos ya borrados
+    }
+  }
+  if (w.state === "done") w.nextCheckAt = now;
+  await saveWatch(env, w);
 }
 
 // --- Vigilante (cada minuto) -----------------------------------------------------
@@ -214,25 +248,7 @@ export async function runMonitor(env: Env, now = nowSec()): Promise<number> {
       await saveWatch(env, w);
       continue;
     }
-    const { messages, update } = evaluate(w, liveFor(feeds, w.trainNum), now);
-    Object.assign(w, update);
-
-    if (messages.length) {
-      if (!subs.has(w.deviceId)) subs.set(w.deviceId, await getSubscription(env, w.deviceId));
-      const sub = subs.get(w.deviceId);
-      if (!sub) {
-        w.state = "done";
-      } else {
-        let alive = true;
-        for (const m of messages) {
-          w.history = [...w.history, { at: now, title: m.title, body: m.body }].slice(-20);
-          if (alive) alive = await notify(env, w.deviceId, sub, m);
-        }
-        if (!alive) continue; // dispositivo y seguimientos ya borrados
-      }
-    }
-    if (w.state === "done") w.nextCheckAt = now;
-    await saveWatch(env, w);
+    await processWatch(env, w, feeds, now, subs);
   }
   return results.length;
 }

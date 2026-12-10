@@ -86,7 +86,7 @@ describe.runIf(process.env.LIVE)("con datos reales de Renfe", () => {
       trenes: { codComercial: string; codEstSig: string; ultRetraso: string }[];
     };
     const today = madridToday(Math.floor(Date.now() / 1000));
-    let created: { id: string; trainNum: string; stops: { name: string }[]; originIdx: number; destIdx: number } | null = null;
+    let created: { id: string; trainNum: string; stops: { name: string }[]; originIdx: number; destIdx: number; live: { hasLive: boolean; delaySec: number | null; estOrigin: number } | null } | null = null;
     for (const t of flota.trenes) {
       const file = await fakeAssets.fetch(new Request(`https://x/data/trains/${t.codComercial}.json`));
       if (!file.ok) continue;
@@ -106,10 +106,12 @@ describe.runIf(process.env.LIVE)("con datos reales de Renfe", () => {
     expect(created, "ningún tren en circulación encaja con el horario de hoy").toBeTruthy();
     console.log(`Tren elegido: ${created!.trainNum}, de ${created!.stops[created!.originIdx].name} a ${created!.stops[created!.destIdx].name}`);
 
-    // 4) El vigilante hace su ronda con datos reales.
-    const n = await runMonitor(env);
+    // 4) Al crear el seguimiento ya hay datos en vivo y el primer aviso sale al instante.
+    console.log("Estado en vivo al crearlo:", created!.live);
+    expect(created!.live?.hasLive).toBe(true);
+    const n = await runMonitor(env); // el vigilante no tiene nada pendiente justo ahora
     server.close();
-    expect(n).toBe(1);
+    expect(n).toBe(0);
     console.log("Avisos recibidos y descifrados por el iPhone falso:", received);
     expect(received.length).toBeGreaterThanOrEqual(1);
     expect(received[0].title).toMatch(/🚆|🚄/);
@@ -117,8 +119,9 @@ describe.runIf(process.env.LIVE)("con datos reales de Renfe", () => {
     expect(headersSeen[0]["content-encoding"]).toBe("aes128gcm");
 
     const list = (await (await worker.fetch(new Request(`https://app/api/watches?deviceId=${deviceId}`), env)).json()) as {
-      history: unknown[]; nextCheckAt: number; lastDelaySec: number | null;
+      history: unknown[]; nextCheckAt: number; lastDelaySec: number | null; live: { hasLive: boolean } | null;
     }[];
+    expect(list[0].live?.hasLive).toBe(true);
     expect(list[0].history.length).toBe(received.length);
     expect(list[0].nextCheckAt).toBeGreaterThan(Date.now() / 1000);
     console.log("Retraso guardado (s):", list[0].lastDelaySec, "· próxima revisión en", Math.round(list[0].nextCheckAt - Date.now() / 1000), "s");

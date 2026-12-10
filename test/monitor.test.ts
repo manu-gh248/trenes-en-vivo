@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluate, type Watch } from "../src/monitor";
+import { evaluate, snapshot, type Watch } from "../src/monitor";
 import type { LiveInfo } from "../src/renfe";
 import { hhmm, madridToEpoch } from "../src/time";
 
@@ -111,5 +111,17 @@ describe("vigilante", () => {
     expect(ev.update.nextCheckAt! - t("17:30")).toBe(300);
     ev = evaluate(w, live(t("18:05")), t("18:05"));
     expect(ev.update.nextCheckAt! - t("18:05")).toBe(60);
+  });
+
+  it("foto en vivo para la app: retraso, próxima parada y horas estimadas", () => {
+    const w = makeWatch();
+    const now = t("18:10"); // ya pasó Venta de Baños (17:57 + 8)
+    const snap = snapshot(w, fakeLive(8)(now), now);
+    expect(snap.hasLive).toBe(true);
+    expect(snap.delaySec).toBe(480);
+    expect(snap.nextStop).toBe("Valladolid-Campo Grande");
+    expect(hhmm(snap.estOrigin)).toBe("18:29");
+    expect(hhmm(snap.estDest)).toBe("19:32");
+    expect(snapshot(w, null, t("12:00")).notStarted).toBe(true);
   });
 });

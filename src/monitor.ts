@@ -195,3 +195,44 @@ export function evaluate(w: Watch, live: LiveInfo | null, now: number): Evaluati
   Object.assign(update, { state, sentOrigin, sentDest, lastProgressAt, nextCheckAt });
   return { messages, update };
 }
+
+/** Foto del momento para enseñar en la app (no manda avisos ni cambia nada). */
+export interface Snapshot {
+  hasLive: boolean;
+  notStarted: boolean;
+  canceled: boolean;
+  delaySec: number | null;
+  lastStop: string | null;
+  nextStop: string | null;
+  /** Horas estimadas (segundos UTC) en tu salida y tu destino. */
+  estOrigin: number;
+  estDest: number;
+  originPassed: boolean;
+  at: number;
+}
+
+export function snapshot(w: Watch, live: LiveInfo | null, now: number): Snapshot {
+  const first = w.stops[0];
+  const last = w.stops[w.stops.length - 1];
+  const inWindow = now > first.dep - 3 * 3600 && now < last.arr + 8 * 3600;
+  const l = inWindow ? live : null;
+  const hasLive = !!l?.source;
+  const delay = l?.delaySec ?? (hasLive ? w.lastDelaySec : null);
+  const d = delay ?? 0;
+  const idx = (id: string | null) => (id ? w.stops.findIndex((s) => s.id === id) : -1);
+  const lastIdx = idx(l?.lastStopId ?? null);
+  const nextIdx = idx(l?.nextStopId ?? null);
+  const estArr = (i: number) => (nextIdx === i && l?.nextEta ? l.nextEta : w.stops[i].arr + d);
+  return {
+    hasLive,
+    notStarted: !hasLive && now < first.dep,
+    canceled: !!l?.canceled,
+    delaySec: delay,
+    lastStop: lastIdx >= 0 ? w.stops[lastIdx].name : null,
+    nextStop: nextIdx >= 0 ? w.stops[nextIdx].name : null,
+    estOrigin: estArr(w.originIdx),
+    estDest: estArr(w.destIdx),
+    originPassed: w.state !== "waiting" || lastIdx > w.originIdx || nextIdx > w.originIdx,
+    at: now,
+  };
+}
