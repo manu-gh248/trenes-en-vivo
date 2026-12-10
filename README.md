@@ -34,7 +34,7 @@ Cubre AVE, Avant, Avlo, Alvia, Intercity, Media Distancia y Regionales de Renfe.
 | Retrasos en vivo (GTFS-RT) | `https://gtfsrt.renfe.com/trip_updates_LD.json` | Retraso y última estación por la que ha pasado; cancelaciones |
 | Visor de flota de Renfe | `https://tiempo-real.largorecorrido.renfe.com/renfe-visor/flotaLD.json` | Posición GPS, estación anterior y siguiente, retraso |
 
-| Mapa base | CARTO (sobre OpenStreetMap) | Fondo del mapa. Se dibuja con Leaflet, guardado en `public/vendor/leaflet/` |
+| Mapa base | `https://tile.openstreetmap.org` (OpenStreetMap) | Fondo del mapa. Se dibuja con Leaflet, guardado en `public/vendor/leaflet/` |
 
 Son las mismas fuentes que usa radartrenes.com. El visor de flota no está documentado oficialmente: Renfe podría cambiarlo sin avisar. Si falla, el vigilante sigue funcionando con la otra fuente. Si fallan las dos, usa el horario oficial.
 

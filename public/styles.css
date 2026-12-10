@@ -259,5 +259,7 @@ footer { text-align: center; color: var(--muted); font-size: .78rem; padding: 10
   font: 600 12px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.3);
 }
 .leaflet-tooltip.st-label::before { display: none; }
+.leaflet-tooltip.st-label { max-width: 55vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dark-tiles .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
 .leaflet-popup-content { font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 10px 14px; }
 .leaflet-container { font: inherit; }

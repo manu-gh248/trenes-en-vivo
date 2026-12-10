@@ -113,12 +113,12 @@ function ensureMap(L) {
   if (map) return;
   map = L.map("map", { zoomControl: false, attributionControl: true, preferCanvas: false });
   L.control.zoom({ position: "bottomright" }).addTo(map);
-  const style = colors().dark ? "dark_all" : "light_all";
-  L.tileLayer(`https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png`, {
-    subdomains: "abcd",
-    maxZoom: 18,
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>',
+  // Fondo: OpenStreetMap (gratis y sin clave). En modo oscuro lo oscurecemos con un filtro.
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);
+  map.getContainer().classList.toggle("dark-tiles", colors().dark);
   layer = L.layerGroup().addTo(map);
   trainLayer = L.layerGroup().addTo(map);
 }
@@ -196,7 +196,8 @@ function draw(L, fit) {
     m.bindPopup(lines.join("<br>"));
     if (mine) {
       m.bindTooltip(`${escapeHtml(s.name)} · ${hhmm(i === originIdx ? s.dep : s.arr)}`, {
-        permanent: true, direction: i === originIdx ? "top" : "bottom", offset: [0, i === originIdx ? -8 : 8], className: "st-label",
+        // "auto": la etiqueta va a la izquierda o a la derecha, hacia donde haya sitio.
+        permanent: true, direction: "auto", offset: [10, 0], className: "st-label",
       });
     }
   });
@@ -213,7 +214,7 @@ function draw(L, fit) {
       .addTo(trainLayer);
   }
 
-  if (fit && bounds.length) map.fitBounds(bounds, { padding: [36, 36], maxZoom: 11 });
+  if (fit && bounds.length) map.fitBounds(bounds, { paddingTopLeft: [40, 40], paddingBottomRight: [64, 56], maxZoom: 11 });
   $("map-focus").hidden = !prog.pos;
   $("map-status").replaceChildren(...statusNodes());
 }
