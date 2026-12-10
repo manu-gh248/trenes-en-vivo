@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Trenes en vivo</title>
+  <meta name="theme-color" content="#0b3d91">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Trenes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <h1>🚆 Trenes en vivo</h1>
+    <p class="sub">Avisos de tu tren en el iPhone y el Apple Watch</p>
+  </header>
+
+  <main>
+    <!-- Solo en iPhone, si la app aún no está instalada -->
+    <section id="install" class="card warn" hidden>
+      <h2>Primero, instala la app</h2>
+      <ol>
+        <li>Pulsa el botón <b>Compartir</b> <span aria-hidden="true">⬆️</span> de Safari.</li>
+        <li>Elige <b>Añadir a pantalla de inicio</b>.</li>
+        <li>Abre la app desde el icono nuevo 🚆.</li>
+      </ol>
+      <p class="hint">Apple solo permite avisos a las webs instaladas así.</p>
+    </section>
+
+    <section id="notif" class="card">
+      <h2>1. Avisos</h2>
+      <p id="notif-status">Comprobando…</p>
+      <div class="row">
+        <button id="btn-enable" class="primary" hidden>Activar avisos</button>
+        <button id="btn-test" hidden>Enviar aviso de prueba</button>
+      </div>
+    </section>
+
+    <section id="new" class="card">
+      <h2>2. Elige tu tren</h2>
+      <label>Fecha del viaje <input type="date" id="date"></label>
+
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-route" class="tab active" aria-selected="true">Por estaciones</button>
+        <button role="tab" id="tab-num" class="tab" aria-selected="false">Por nº de tren</button>
+      </div>
+
+      <div id="pane-route">
+        <label>Estación de salida
+          <input id="from" autocomplete="off" placeholder="Ej.: Valladolid">
+        </label>
+        <ul id="from-list" class="suggest"></ul>
+        <label>Estación de llegada
+          <input id="to" autocomplete="off" placeholder="Ej.: Madrid-Chamartín">
+        </label>
+        <ul id="to-list" class="suggest"></ul>
+        <button id="btn-search" class="primary">Buscar trenes</button>
+      </div>
+
+      <div id="pane-num" hidden>
+        <label>Número de tren <input id="num" inputmode="numeric" placeholder="Ej.: 4140"></label>
+        <button id="btn-num" class="primary">Buscar</button>
+        <div id="num-stops" hidden>
+          <label>Salida <select id="sel-from"></select></label>
+          <label>Llegada <select id="sel-to"></select></label>
+          <button id="btn-num-ok" class="primary">Usar este tramo</button>
+        </div>
+      </div>
+
+      <p id="search-msg" class="hint"></p>
+      <ul id="results" class="results"></ul>
+    </section>
+
+    <section id="confirm" class="card" hidden>
+      <h2>3. ¿Con cuánta antelación?</h2>
+      <p id="confirm-summary" class="summary"></p>
+      <label>Avisarme antes de que llegue a la <b>estación de salida</b>
+        <span class="mins"><input type="number" id="lead-origin" min="0" max="180" value="10"> min</span>
+      </label>
+      <label>Avisarme antes de llegar a la <b>estación de destino</b>
+        <span class="mins"><input type="number" id="lead-dest" min="0" max="180" value="10"> min</span>
+      </label>
+      <p class="hint">Durante el trayecto, cada 15 min te diré el retraso y la hora estimada de llegada.</p>
+      <div class="row">
+        <button id="btn-save" class="primary">Vigilar este tren</button>
+        <button id="btn-cancel">Cancelar</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Mis trenes</h2>
+      <ul id="watches" class="watches"><li class="hint">Todavía no vigilas ningún tren.</li></ul>
+    </section>
+  </main>
+
+  <footer>
+    Datos: Renfe (datos abiertos y visor de flota). Información no oficial.
+    <span id="data-date"></span>
+  </footer>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

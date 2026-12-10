@@ -1,0 +1,31 @@
+# Configuración de Cloudflare Workers.
+name = "trenes-en-vivo"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+# La app web (HTML, JS, iconos y el horario troceado en public/data).
+[assets]
+directory = "public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# El vigilante se despierta cada minuto y decide si toca mirar algún tren.
+[triggers]
+crons = ["* * * * *"]
+
+# Base de datos donde se guardan dispositivos y seguimientos.
+# Rellena database_id con el valor que te da: npx wrangler d1 create trenes-en-vivo
+[[d1_databases]]
+binding = "DB"
+database_name = "trenes-en-vivo"
+database_id = "REEMPLAZAR_CON_EL_ID_DE_D1"
+
+[vars]
+# Contacto que se manda a Apple/Google con cada aviso (obligatorio en Web Push).
+VAPID_SUBJECT = "https://github.com/manu-gh248/trenes-en-vivo"
+# La clave pública no es secreta. La privada va como secreto:
+#   npx wrangler secret put VAPID_PRIVATE_KEY
+VAPID_PUBLIC_KEY = "REEMPLAZAR_CON_LA_CLAVE_PUBLICA"
+
+[observability]
+enabled = true
