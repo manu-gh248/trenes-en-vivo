@@ -53,6 +53,14 @@ main { max-width: 640px; margin: -10px auto 0; padding: 0 12px; }
 .card.warn { border: 2px solid #e0a100; }
 .block { margin-bottom: 14px; }
 .block-title { margin: 18px 4px 10px; display: flex; align-items: center; gap: 8px; }
+.block-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 18px 4px 4px; }
+.block-head .block-title { margin: 0; }
+.block-head .refresh { margin: 0; }
+.updated { margin: 0 4px 10px; }
+.updated:empty { display: none; }
+.spin-icon { display: inline-block; }
+.spinning .spin-icon { animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .count { font-size: .8rem; background: var(--blue); color: #fff; border-radius: 99px; padding: 1px 8px; }
 .steps { counter-reset: s; }
 .steps li { counter-increment: s; padding: 6px 0 6px 34px; position: relative; }

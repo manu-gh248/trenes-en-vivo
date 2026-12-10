@@ -268,6 +268,7 @@ async function refresh(L, fit) {
   const now = Date.now() / 1000;
   const { stops } = opts;
   const inWindow = now > stops[0].dep - 3 * 3600 && now < stops[stops.length - 1].arr + 8 * 3600;
+  let ok = true;
   if (inWindow) {
     try {
       const live = await opts.getLive();
@@ -275,10 +276,12 @@ async function refresh(L, fit) {
       current.live = live ? { ...live, at: Math.floor(Date.now() / 1000) } : null;
     } catch {
       // Sin datos en vivo: seguimos con el horario.
+      ok = false;
     }
   }
   current.prog = trainProgress(stops, opts.coords, current.live, Date.now() / 1000);
   draw(L, fit);
+  return ok;
 }
 
 /**
@@ -318,6 +321,22 @@ export function closeMap() {
 
 $("map-close").onclick = closeMap;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("map-view").hidden) closeMap(); });
+// Botón "Actualizar": vuelve a preguntar a Renfe sin esperar a los 30 s.
+$("map-refresh").onclick = async () => {
+  const btn = $("map-refresh");
+  if (!current || !window.L || btn.classList.contains("spinning")) return;
+  btn.classList.add("spinning");
+  const opts = current.opts;
+  try {
+    const ok = await refresh(window.L, false);
+    if (current?.opts === opts && !ok) $("map-status").prepend("⚠️ No he podido conectar con Renfe. ");
+  } finally {
+    btn.classList.remove("spinning");
+  }
+  // Reiniciamos la cuenta de 30 s desde ahora.
+  clearInterval(timer);
+  if (current) timer = setInterval(() => current && refresh(window.L, false), REFRESH_MS);
+};
 $("map-focus").onclick = () => {
   if (map && current?.prog?.pos) map.setView(current.prog.pos, Math.max(map.getZoom(), 10), { animate: true });
 };

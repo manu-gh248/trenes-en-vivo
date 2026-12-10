@@ -619,16 +619,33 @@ async function loadWatches() {
   try {
     watches = await api(`/api/watches?deviceId=${encodeURIComponent(deviceId)}`);
   } catch {
-    return;
+    return false;
   }
   $("mine").hidden = !watches.length;
+  $("mine-updated").textContent = `Datos de Renfe de las ${hhmm(Date.now() / 1000)}`;
   const active = watches.filter((w) => w.state !== "done").length;
   $("mine-count").textContent = active ? String(active) : "";
   $("mine-count").hidden = !active;
   // Primero los activos; los terminados, al final.
   watches.sort((a, b) => (a.state === "done") - (b.state === "done"));
   $("watches").replaceChildren(...watches.map(watchNode));
+  return true;
 }
+
+// Botón "Actualizar": pide a Renfe los datos en vivo en este momento.
+$("btn-refresh").onclick = async () => {
+  const btn = $("btn-refresh");
+  if (btn.classList.contains("spinning")) return;
+  btn.classList.add("spinning");
+  btn.disabled = true;
+  try {
+    const ok = await loadWatches();
+    toast(ok ? "Datos actualizados" : "No he podido conectar. Prueba otra vez en un momento.", !ok);
+  } finally {
+    btn.classList.remove("spinning");
+    btn.disabled = false;
+  }
+};
 
 // --- Arranque ---------------------------------------------------------------------------
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");

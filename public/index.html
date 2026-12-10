@@ -49,7 +49,11 @@
     </section>
 
     <section id="mine" class="block" hidden>
-      <h2 class="block-title">Mis trenes <span id="mine-count" class="count"></span></h2>
+      <div class="block-head">
+        <h2 class="block-title">Mis trenes <span id="mine-count" class="count"></span></h2>
+        <button id="btn-refresh" class="ghost small refresh" aria-label="Actualizar los datos en vivo"><span class="spin-icon" aria-hidden="true">↻</span> Actualizar</button>
+      </div>
+      <p id="mine-updated" class="hint small updated"></p>
       <ul id="watches" class="watches"></ul>
     </section>
 
@@ -161,6 +165,7 @@
         <b id="map-title"></b>
         <span id="map-sub" class="hint"></span>
       </div>
+      <button id="map-refresh" class="round" aria-label="Actualizar la posición del tren" title="Actualizar"><span class="spin-icon" aria-hidden="true">↻</span></button>
       <button id="map-focus" class="round" aria-label="Centrar en el tren" title="Centrar en el tren">◎</button>
     </div>
     <div id="map" class="map"></div>
