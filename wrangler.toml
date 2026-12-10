@@ -2,6 +2,7 @@
 name = "trenes-en-vivo"
 main = "src/index.ts"
 compatibility_date = "2025-12-01"
+account_id = "993e5edbc8c9ea5c227a7573f85d59e8"
 
 # La app web (HTML, JS, iconos y el horario troceado en public/data).
 [assets]
@@ -14,18 +15,18 @@ not_found_handling = "single-page-application"
 crons = ["* * * * *"]
 
 # Base de datos donde se guardan dispositivos y seguimientos.
-# Rellena database_id con el valor que te da: npx wrangler d1 create trenes-en-vivo
+# Base de datos creada con: npx wrangler d1 create trenes-en-vivo
 [[d1_databases]]
 binding = "DB"
 database_name = "trenes-en-vivo"
-database_id = "REEMPLAZAR_CON_EL_ID_DE_D1"
+database_id = "2bbb5a41-6056-4f91-addf-c0ff0f7f3760"
 
 [vars]
 # Contacto que se manda a Apple/Google con cada aviso (obligatorio en Web Push).
 VAPID_SUBJECT = "https://github.com/manu-gh248/trenes-en-vivo"
 # La clave pública no es secreta. La privada va como secreto:
 #   npx wrangler secret put VAPID_PRIVATE_KEY
-VAPID_PUBLIC_KEY = "REEMPLAZAR_CON_LA_CLAVE_PUBLICA"
+VAPID_PUBLIC_KEY = "BHNLp-j-cw5VU4-Dp4Ktqp_DKHY42sy2rAMpx0RXV0gZ3IECFiuKFIQ27xffOS5mpG81BGhpuYvy0SV6L1vQWu8"
 
 [observability]
 enabled = true

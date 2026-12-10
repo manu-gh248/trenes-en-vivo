@@ -55,9 +55,9 @@ Necesitas una cuenta gratuita de Cloudflare.
    npx wrangler d1 create trenes-en-vivo
    ```
    Copia el `database_id` que te da en `wrangler.toml`.
-3. **Publicación automática**: en GitHub → Settings → Secrets → Actions, crea:
-   - `CLOUDFLARE_API_TOKEN` (token de Cloudflare con permisos de *Workers* y *D1*).
-   - `CLOUDFLARE_ACCOUNT_ID`.
+3. **Publicación automática**: en GitHub → Settings → Secrets and variables → Actions, crea
+   `CLOUDFLARE_API_TOKEN` (token de Cloudflare con permisos de *Workers* y *D1 Editar*).
+   El `account_id` ya está en `wrangler.toml`.
 
    Cada vez que se actualiza `main`, y cada madrugada, GitHub regenera el horario y publica la app.
 
