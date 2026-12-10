@@ -14,16 +14,21 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <header>
-    <h1>🚆 Trenes en vivo</h1>
-    <p class="sub">Avisos de tu tren en el iPhone y el Apple Watch</p>
+  <header class="top">
+    <div class="top-inner">
+      <div>
+        <h1><span aria-hidden="true">🚆</span> Trenes en vivo</h1>
+        <p class="sub">Avisos de tu tren en el iPhone y el Apple Watch</p>
+      </div>
+      <span id="notif-pill" class="pill" hidden>🔔 Avisos activos</span>
+    </div>
   </header>
 
   <main>
     <!-- Solo en iPhone, si la app aún no está instalada -->
     <section id="install" class="card warn" hidden>
       <h2>Primero, instala la app</h2>
-      <ol>
+      <ol class="steps">
         <li>Pulsa el botón <b>Compartir</b> <span aria-hidden="true">⬆️</span> de Safari.</li>
         <li>Elige <b>Añadir a pantalla de inicio</b>.</li>
         <li>Abre la app desde el icono nuevo 🚆.</li>
@@ -31,77 +36,148 @@
       <p class="hint">Apple solo permite avisos a las webs instaladas así.</p>
     </section>
 
+    <!-- Avisos: tarjeta grande si faltan; fila pequeña si ya están activos -->
     <section id="notif" class="card">
-      <h2>1. Avisos</h2>
-      <p id="notif-status">Comprobando…</p>
-      <div class="row">
-        <button id="btn-enable" class="primary" hidden>Activar avisos</button>
-        <button id="btn-test" hidden>Enviar aviso de prueba</button>
+      <div class="notif-row">
+        <span id="notif-icon" class="notif-icon" aria-hidden="true">🔕</span>
+        <p id="notif-status">Comprobando avisos…</p>
       </div>
+      <div id="notif-actions" class="row">
+        <button id="btn-enable" class="primary" hidden>Activar avisos</button>
+        <button id="btn-test" class="ghost small" hidden>Enviar aviso de prueba</button>
+      </div>
+    </section>
+
+    <section id="mine" class="block" hidden>
+      <h2 class="block-title">Mis trenes <span id="mine-count" class="count"></span></h2>
+      <ul id="watches" class="watches"></ul>
     </section>
 
     <section id="new" class="card">
-      <h2>2. Elige tu tren</h2>
-      <label>Fecha del viaje <input type="date" id="date"></label>
+      <h2>Nuevo viaje</h2>
 
-      <div class="tabs" role="tablist">
-        <button role="tab" id="tab-route" class="tab active" aria-selected="true">Por estaciones</button>
-        <button role="tab" id="tab-num" class="tab" aria-selected="false">Por nº de tren</button>
-      </div>
-
-      <div id="pane-route">
-        <label>Estación de salida
-          <input id="from" autocomplete="off" placeholder="Ej.: Valladolid">
-        </label>
-        <ul id="from-list" class="suggest"></ul>
-        <label>Estación de llegada
-          <input id="to" autocomplete="off" placeholder="Ej.: Madrid-Chamartín">
-        </label>
-        <ul id="to-list" class="suggest"></ul>
-        <button id="btn-search" class="primary">Buscar trenes</button>
-      </div>
-
-      <div id="pane-num" hidden>
-        <label>Número de tren <input id="num" inputmode="numeric" placeholder="Ej.: 4140"></label>
-        <button id="btn-num" class="primary">Buscar</button>
-        <div id="num-stops" hidden>
-          <label>Salida <select id="sel-from"></select></label>
-          <label>Llegada <select id="sel-to"></select></label>
-          <button id="btn-num-ok" class="primary">Usar este tramo</button>
+      <div class="field">
+        <span class="field-label">Fecha</span>
+        <div class="date-row">
+          <div class="chips" role="group" aria-label="Fecha rápida">
+            <button type="button" class="chip" data-day="0">Hoy</button>
+            <button type="button" class="chip" data-day="1">Mañana</button>
+          </div>
+          <input type="date" id="date" aria-label="Fecha del viaje">
         </div>
       </div>
 
-      <p id="search-msg" class="hint"></p>
+      <div class="segmented" role="tablist">
+        <button role="tab" id="tab-route" class="active" aria-selected="true">Por estaciones</button>
+        <button role="tab" id="tab-num" aria-selected="false">Por nº de tren</button>
+      </div>
+
+      <div id="pane-route">
+        <div class="route-box">
+          <div class="route-dots" aria-hidden="true"><i></i><b></b><i class="end"></i></div>
+          <div class="route-inputs">
+            <div class="combo">
+              <input id="from" autocomplete="off" placeholder="Salida (ej.: Valladolid)" aria-label="Estación de salida" enterkeyhint="next">
+              <ul id="from-list" class="suggest" role="listbox"></ul>
+            </div>
+            <div class="combo">
+              <input id="to" autocomplete="off" placeholder="Llegada (ej.: Madrid-Chamartín)" aria-label="Estación de llegada" enterkeyhint="search">
+              <ul id="to-list" class="suggest" role="listbox"></ul>
+            </div>
+          </div>
+          <button id="btn-swap" type="button" class="swap" aria-label="Intercambiar salida y llegada" title="Intercambiar">⇅</button>
+        </div>
+        <button id="btn-search" class="primary wide">Buscar trenes</button>
+      </div>
+
+      <div id="pane-num" hidden>
+        <div class="inline">
+          <input id="num" inputmode="numeric" placeholder="Nº de tren (ej.: 4140)" aria-label="Número de tren" enterkeyhint="search">
+          <button id="btn-num" class="primary">Buscar</button>
+        </div>
+        <div id="num-stops" hidden>
+          <label class="field"><span class="field-label">Subo en</span><select id="sel-from"></select></label>
+          <label class="field"><span class="field-label">Bajo en</span><select id="sel-to"></select></label>
+          <button id="btn-num-ok" class="primary wide">Usar este tramo</button>
+        </div>
+      </div>
+
+      <p id="search-msg" class="msg" aria-live="polite"></p>
       <ul id="results" class="results"></ul>
     </section>
 
-    <section id="confirm" class="card" hidden>
-      <h2>3. ¿Con cuánta antelación?</h2>
-      <p id="confirm-summary" class="summary"></p>
-      <p id="confirm-live" class="live"></p>
-      <label>Avisarme antes de que llegue a la <b>estación de salida</b>
-        <span class="mins"><input type="number" id="lead-origin" min="0" max="180" value="10"> min</span>
-      </label>
-      <label>Avisarme antes de llegar a la <b>estación de destino</b>
-        <span class="mins"><input type="number" id="lead-dest" min="0" max="180" value="10"> min</span>
-      </label>
-      <p class="hint">Durante el trayecto, cada 15 min te diré el retraso y la hora estimada de llegada.</p>
-      <div class="row">
-        <button id="btn-save" class="primary">Vigilar este tren</button>
-        <button id="btn-cancel">Cancelar</button>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>Mis trenes</h2>
-      <ul id="watches" class="watches"><li class="hint">Todavía no vigilas ningún tren.</li></ul>
-    </section>
+    <footer>
+      Datos: Renfe (datos abiertos y visor de flota). Información no oficial.
+      Mapa: © OpenStreetMap, © CARTO.
+      <span id="data-date"></span>
+    </footer>
   </main>
 
-  <footer>
-    Datos: Renfe (datos abiertos y visor de flota). Información no oficial.
-    <span id="data-date"></span>
-  </footer>
+  <!-- Hoja inferior: confirmar el tren elegido -->
+  <div id="confirm" class="sheet-wrap" hidden>
+    <div class="sheet-backdrop" data-close></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="grabber" aria-hidden="true"></div>
+      <h2 id="confirm-title">Vigilar este tren</h2>
+      <div id="confirm-trip"></div>
+      <p id="confirm-live" class="live"></p>
+      <button id="btn-map-choice" class="ghost wide">🗺️ Ver el trayecto en el mapa</button>
+
+      <div class="lead">
+        <div>
+          <b>Aviso antes de tu salida</b>
+          <span class="hint">cuando el tren se acerque a tu estación</span>
+        </div>
+        <div class="stepper" data-for="lead-origin">
+          <button type="button" data-step="-5" aria-label="5 minutos menos">−</button>
+          <output id="lead-origin">10</output><span>min</span>
+          <button type="button" data-step="5" aria-label="5 minutos más">+</button>
+        </div>
+      </div>
+      <div class="lead">
+        <div>
+          <b>Aviso antes de tu llegada</b>
+          <span class="hint">para que prepares la maleta</span>
+        </div>
+        <div class="stepper" data-for="lead-dest">
+          <button type="button" data-step="-5" aria-label="5 minutos menos">−</button>
+          <output id="lead-dest">10</output><span>min</span>
+          <button type="button" data-step="5" aria-label="5 minutos más">+</button>
+        </div>
+      </div>
+      <p class="hint">Durante el viaje, cada 15 min te diré el retraso y la hora estimada de llegada.</p>
+      <div class="row sheet-actions">
+        <button id="btn-cancel" class="ghost">Cancelar</button>
+        <button id="btn-save" class="primary grow">Vigilar este tren</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Mapa a pantalla completa -->
+  <div id="map-view" class="map-view" hidden role="dialog" aria-modal="true" aria-labelledby="map-title">
+    <div class="map-bar">
+      <button id="map-close" class="round" aria-label="Cerrar mapa">✕</button>
+      <div class="map-head">
+        <b id="map-title"></b>
+        <span id="map-sub" class="hint"></span>
+      </div>
+      <button id="map-focus" class="round" aria-label="Centrar en el tren" title="Centrar en el tren">◎</button>
+    </div>
+    <div id="map" class="map"></div>
+    <div class="map-panel">
+      <p id="map-status" class="map-status"></p>
+      <ul class="legend">
+        <li><i class="lg-solid"></i>Ya recorrido</li>
+        <li><i class="lg-dash"></i>Por recorrer</li>
+        <li><i class="lg-train"></i>Tren (GPS)</li>
+        <li><i class="lg-train est"></i>Tren (estimado)</li>
+        <li><i class="lg-mine"></i>Tu salida y llegada</li>
+      </ul>
+      <p class="hint small">Las líneas unen en recto las paradas: no siguen la vía exacta.</p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="/app.js" type="module"></script>
 </body>

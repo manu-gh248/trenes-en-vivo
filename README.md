@@ -7,6 +7,8 @@ App para el iPhone (y el Apple Watch) que vigila **tu** tren de Renfe y te avisa
 3. **Cada 15 minutos** durante el viaje: retraso o adelanto y hora estimada de llegada.
 4. **X minutos antes** de llegar a tu **estación de destino**.
 
+Además, un **mapa** 🗺️ enseña el trayecto del tren: las paradas unidas con líneas (continua = ya recorrido, discontinua = por recorrer) y un punto donde está el tren ahora (rojo = GPS de Renfe; naranja = estimado con el horario y el retraso).
+
 Cubre AVE, Avant, Avlo, Alvia, Intercity, Media Distancia y Regionales de Renfe. Cercanías no está incluido.
 
 ## Cómo funciona (en una imagen)
@@ -31,6 +33,8 @@ Cubre AVE, Avant, Avlo, Alvia, Intercity, Media Distancia y Regionales de Renfe.
 | Horario oficial (GTFS) | `https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip` | Trenes, paradas y horas. Se descarga cada madrugada |
 | Retrasos en vivo (GTFS-RT) | `https://gtfsrt.renfe.com/trip_updates_LD.json` | Retraso y última estación por la que ha pasado; cancelaciones |
 | Visor de flota de Renfe | `https://tiempo-real.largorecorrido.renfe.com/renfe-visor/flotaLD.json` | Posición GPS, estación anterior y siguiente, retraso |
+
+| Mapa base | CARTO (sobre OpenStreetMap) | Fondo del mapa. Se dibuja con Leaflet, guardado en `public/vendor/leaflet/` |
 
 Son las mismas fuentes que usa radartrenes.com. El visor de flota no está documentado oficialmente: Renfe podría cambiarlo sin avisar. Si falla, el vigilante sigue funcionando con la otra fuente. Si fallan las dos, usa el horario oficial.
 
@@ -91,5 +95,6 @@ LIVE=1 npx vitest run test/live.e2e.test.ts
 - `src/index.ts`: API y vigilante (cron cada minuto).
 - `src/schedule.ts`, `scripts/build-data.mjs`: horario oficial.
 - `public/`: la app (HTML, JS, service worker, iconos).
+- `public/map.js`: el mapa del trayecto y el cálculo de por dónde va el tren.
 
 Información no oficial: no sustituye a la de Renfe ni a la de Adif.
