@@ -182,6 +182,17 @@
     </div>
   </div>
 
+  <!-- Alerta grande, con sonido, cuando llega un aviso importante con la app abierta -->
+  <div id="alarm" class="alarm-wrap" hidden role="alertdialog" aria-modal="true" aria-labelledby="alarm-title" aria-describedby="alarm-body">
+    <div class="sheet-backdrop"></div>
+    <section class="alarm">
+      <div class="alarm-icon" aria-hidden="true">🔔</div>
+      <h2 id="alarm-title"></h2>
+      <p id="alarm-body"></p>
+      <button id="alarm-ok" class="primary">Entendido</button>
+    </section>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="/app.js" type="module"></script>

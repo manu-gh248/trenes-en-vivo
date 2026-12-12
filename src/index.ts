@@ -2,7 +2,7 @@
 //  - Sirve la app web (carpeta public/) y una pequeña API en /api/...
 //  - Cada minuto (cron) revisa los seguimientos que toca y manda los avisos.
 
-import { evaluate, snapshot, type Message, type Watch } from "./monitor";
+import { evaluate, snapshot, type Message, type MessageKind, type Watch } from "./monitor";
 import { sendPush, type PushSubscriptionJSON, type VapidKeys } from "./push";
 import { fetchFeeds, liveFor, pad5, type Feeds } from "./renfe";
 import { planTrip, type Meta, type TrainFile } from "./schedule";
@@ -15,7 +15,7 @@ export interface Env {
   VAPID_SUBJECT: string;
 }
 
-interface HistoryItem { at: number; title: string; body: string }
+interface HistoryItem { at: number; title: string; body: string; kind?: MessageKind }
 type StoredWatch = Watch & { createdAt: number; history: HistoryItem[] };
 
 const MAX_ACTIVE_WATCHES = 10;
@@ -53,10 +53,18 @@ async function forgetDevice(env: Env, deviceId: string) {
   ]);
 }
 
+/**
+ * "Topic" de Web Push: si el iPhone está sin cobertura, Apple guarda solo el
+ * último mensaje de cada topic. Uno distinto por seguimiento y tipo de aviso,
+ * para que un parte nunca sustituya al aviso de llegada. Máximo 32 caracteres.
+ */
+export const pushTopic = (watchId: string, kind: MessageKind) =>
+  `${kind.slice(0, 4)}-${watchId.replace(/[^A-Za-z0-9]/g, "").slice(0, 24)}`;
+
 /** Manda un aviso. Devuelve false si el dispositivo ya no existe. */
-async function notify(env: Env, deviceId: string, sub: PushSubscriptionJSON, msg: Message): Promise<boolean> {
+async function notify(env: Env, deviceId: string, watchId: string, sub: PushSubscriptionJSON, msg: Message): Promise<boolean> {
   try {
-    const r = await sendPush(sub, msg, vapid(env), { topic: msg.tag, ttl: 1800 });
+    const r = await sendPush(sub, msg, vapid(env), { topic: pushTopic(watchId, msg.kind), ttl: 1800 });
     if (r.gone) {
       await forgetDevice(env, deviceId);
       return false;
@@ -102,7 +110,7 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     if (!validId(body?.deviceId)) return fail("Identificador de dispositivo no válido");
     const sub = await getSubscription(env, body!.deviceId as string);
     if (!sub) return fail("Este dispositivo no tiene los avisos activados", 404);
-    const r = await sendPush(sub, { title: "✅ Avisos funcionando", body: "Así te llegarán los avisos de tu tren.", tag: "test" }, vapid(env));
+    const r = await sendPush(sub, { title: "✅ Avisos funcionando", body: "Así te llegarán los avisos de tu tren.", tag: `test-${Date.now()}`, important: true }, vapid(env));
     if (r.gone) await forgetDevice(env, body!.deviceId as string);
     return json({ ok: r.ok, status: r.status });
   }
@@ -141,6 +149,15 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     if ((active?.n ?? 0) >= MAX_ACTIVE_WATCHES) return fail(`Máximo ${MAX_ACTIVE_WATCHES} seguimientos activos`);
 
     const num = pad5(b.trainNum);
+    // ¿Ya vigilas este mismo tren, día y trayecto? Así no te llegan avisos repetidos.
+    const { results: mine } = await env.DB.prepare("SELECT data FROM watches WHERE device_id = ? AND state != 'done'")
+      .bind(deviceId).all<{ data: string }>();
+    const dup = mine.map((r) => JSON.parse(r.data) as StoredWatch).find((x) =>
+      x.trainNum === num && x.date === b.date &&
+      x.stops[x.originIdx]?.id === b.originId && x.stops[x.destIdx]?.id === b.destId);
+    if (dup) {
+      return fail("Ya estás vigilando este tren en este trayecto. Si quieres cambiar los minutos, deja de vigilarlo y créalo otra vez.", 409);
+    }
     const [train, meta, stations] = await Promise.all([
       asset<TrainFile>(env, `/data/trains/${num}.json`),
       asset<Meta>(env, "/data/meta.json"),
@@ -214,8 +231,8 @@ async function processWatch(
     } else {
       let alive = true;
       for (const m of messages) {
-        w.history = [...w.history, { at: now, title: m.title, body: m.body }].slice(-20);
-        if (alive) alive = await notify(env, w.deviceId, sub, m);
+        w.history = [...w.history, { at: now, title: m.title, body: m.body, kind: m.kind }].slice(-20);
+        if (alive) alive = await notify(env, w.deviceId, w.id, sub, m);
       }
       if (!alive) return; // dispositivo y seguimientos ya borrados
     }

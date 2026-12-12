@@ -35,11 +35,25 @@ export interface Watch {
   nextCheckAt: number;
 }
 
+/** Tipo de aviso. "origin", "dest" y "canceled" son los importantes. */
+export type MessageKind = "origin" | "departed" | "progress" | "dest" | "canceled";
+
 export interface Message {
   title: string;
   body: string;
+  /** Etiqueta propia de cada tipo: así un aviso nunca tapa a otro distinto. */
   tag: string;
+  kind: MessageKind;
+  /** Avisos que has pedido tú (o una cancelación): deben sonar sí o sí. */
+  important: boolean;
 }
+
+export const IMPORTANT_KINDS: readonly MessageKind[] = ["origin", "dest", "canceled"];
+
+/** Crea un aviso con su etiqueta propia (w-<id>-<tipo>). */
+const msg = (w: Watch, kind: MessageKind, title: string, body: string): Message => ({
+  title, body, kind, tag: `w-${w.id}-${kind}`, important: IMPORTANT_KINDS.includes(kind),
+});
 
 export interface Evaluation {
   messages: Message[];
@@ -54,6 +68,12 @@ const FAST_POLL = 1 * MIN;
 const FAST_WINDOW = 10 * MIN;
 /** Si lo próximo está muy lejos, dormimos hasta 1 h antes. */
 const WAKE_BEFORE = 60 * MIN;
+/**
+ * Margen extra de los avisos que pides. El retraso estimado puede bajar de golpe
+ * (el 10-dic bajó 3 min en un momento) y entonces el aviso llegaría tarde.
+ * Con este margen, si pides 45 min, te avisa a unos 48.
+ */
+export const ALERT_MARGIN = 3 * MIN;
 
 export function delayText(delaySec: number | null, hasLive: boolean): string {
   if (delaySec === null) return hasLive ? "Retraso desconocido" : "Sin datos en vivo (horario oficial)";
@@ -82,7 +102,7 @@ export function evaluate(w: Watch, live: LiveInfo | null, now: number): Evaluati
   const l = inWindow ? live : null;
 
   if (l?.canceled) {
-    messages.push({ title: `❌ ${label} cancelado`, body: `Renfe indica que el tren está cancelado.`, tag: `w-${w.id}` });
+    messages.push(msg(w, "canceled", `❌ ${label} cancelado`, `Renfe indica que el tren está cancelado.`));
     return { messages, update: { state: "done" } };
   }
 
@@ -110,6 +130,10 @@ export function evaluate(w: Watch, live: LiveInfo | null, now: number): Evaluati
     return now > estDep(i) + 2 * MIN; // sin posición: nos guiamos por el reloj
   };
 
+  // Momento de cada aviso que has pedido (con el margen extra).
+  const originAlertAt = () => estArr(w.originIdx) - w.leadOrigin * MIN - ALERT_MARGIN;
+  const destAlertAt = () => estArr(w.destIdx) - w.leadDest * MIN - ALERT_MARGIN;
+
   const destText = () => `Llegada estimada a ${dest.name}: ${hhmm(estArr(w.destIdx))}`;
   const nextStopName = () => {
     const i = nextIdx >= 0 ? nextIdx : lastIdx >= 0 ? lastIdx + 1 : -1;
@@ -126,19 +150,15 @@ export function evaluate(w: Watch, live: LiveInfo | null, now: number): Evaluati
     if (departed(w.originIdx)) {
       state = "enroute";
       lastProgressAt = now;
-      messages.push({
-        title: `🚄 ${label} ha salido de ${origin.name}`,
-        body: `${delayText(delay, hasLive)}. ${destText()}.`,
-        tag: `w-${w.id}`,
-      });
-    } else if (!sentOrigin && now >= estArr(w.originIdx) - w.leadOrigin * MIN) {
+      messages.push(msg(w, "departed",
+        `🚄 ${label} ha salido de ${origin.name}`,
+        `${delayText(delay, hasLive)}. ${destText()}.`));
+    } else if (!sentOrigin && now >= originAlertAt()) {
       sentOrigin = true;
       const t = estArr(w.originIdx);
-      messages.push({
-        title: `🚆 ${label} · ${origin.name}`,
-        body: `Llega en ${minutesUntil(t, now)} min (${hhmm(t)}). ${delayText(delay, hasLive)}.`,
-        tag: `w-${w.id}`,
-      });
+      messages.push(msg(w, "origin",
+        `🚆 ${label} · ${origin.name}`,
+        `Llega en ${minutesUntil(t, now)} min (${hhmm(t)}). ${delayText(delay, hasLive)}.`));
     }
   }
 
@@ -150,24 +170,20 @@ export function evaluate(w: Watch, live: LiveInfo | null, now: number): Evaluati
 
     if (arrived) {
       state = "done";
-    } else if (!sentDest && now >= eta - w.leadDest * MIN) {
+    } else if (!sentDest && now >= destAlertAt()) {
       sentDest = true;
-      messages.push({
-        title: `📍 ${dest.name} en ${minutesUntil(eta, now)} min`,
-        body: `Llegada estimada ${hhmm(eta)}. ${delayText(delay, hasLive)}.`,
-        tag: `w-${w.id}`,
-      });
+      messages.push(msg(w, "dest",
+        `📍 ${dest.name} en ${minutesUntil(eta, now)} min`,
+        `Llegada estimada ${hhmm(eta)}. ${delayText(delay, hasLive)}.`));
     } else if (
       !sentDest && lastProgressAt !== null && now - lastProgressAt >= PROGRESS_EVERY - 30 &&
-      eta - w.leadDest * MIN - now > 5 * MIN // si el aviso de llegada es inminente, sobra el parte
+      destAlertAt() - now > 5 * MIN // si el aviso de llegada es inminente, sobra el parte
     ) {
       lastProgressAt = now;
       const next = nextStopName();
-      messages.push({
-        title: `🕒 ${label} → ${dest.name}`,
-        body: `${delayText(delay, hasLive)}. ${destText()}.${next ? ` Próxima parada: ${next}.` : ""}`,
-        tag: `w-${w.id}`,
-      });
+      messages.push(msg(w, "progress",
+        `🕒 ${label} → ${dest.name}`,
+        `${delayText(delay, hasLive)}. ${destText()}.${next ? ` Próxima parada: ${next}.` : ""}`));
     }
   }
 
@@ -177,10 +193,10 @@ export function evaluate(w: Watch, live: LiveInfo | null, now: number): Evaluati
   const alerts: number[] = [];
   let progressDue = Infinity;
   if (state === "waiting") {
-    if (!sentOrigin) alerts.push(estArr(w.originIdx) - w.leadOrigin * MIN);
+    if (!sentOrigin) alerts.push(originAlertAt());
     alerts.push(estDep(w.originIdx));
   } else if (state === "enroute" && !sentDest) {
-    alerts.push(estArr(w.destIdx) - w.leadDest * MIN);
+    alerts.push(destAlertAt());
     if (lastProgressAt !== null) progressDue = lastProgressAt + PROGRESS_EVERY;
   }
 

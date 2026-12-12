@@ -219,6 +219,18 @@ footer { text-align: center; color: var(--muted); font-size: .78rem; padding: 10
 }
 .toast.error { background: var(--late); }
 
+/* --- Alerta grande (aviso importante con la app abierta) --- */
+.alarm-wrap { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.alarm {
+  position: relative; width: 100%; max-width: 420px; background: var(--card); border-radius: 22px;
+  padding: 24px 20px 20px; text-align: center; border: 3px solid var(--blue-2); animation: up .25s ease;
+}
+.alarm-icon { font-size: 3rem; line-height: 1; animation: ring 1s ease-in-out infinite; }
+.alarm h2 { margin: 12px 0 8px; font-size: 1.35rem; }
+.alarm p { margin: 0 0 18px; color: var(--muted); font-size: 1.02rem; }
+.alarm button { width: 100%; }
+@keyframes ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-15deg); } 40% { transform: rotate(15deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(8deg); } }
+
 /* --- Mapa --- */
 .map-view { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); }
 .map-bar {

@@ -7,6 +7,12 @@ App para el iPhone (y el Apple Watch) que vigila **tu** tren de Renfe y te avisa
 3. **Cada 15 minutos** durante el viaje: retraso o adelanto y hora estimada de llegada.
 4. **X minutos antes** de llegar a tu **estación de destino**.
 
+Los avisos 1 y 4 (los que fijas tú) salen con **3 minutos de margen**: si pides 45, te avisa a unos 48. Así, aunque el retraso estimado baje de golpe, el aviso no llega tarde.
+
+Si la app está **abierta en pantalla** cuando llega un aviso importante, la propia app enseña una **alerta grande con pitidos** (con la app delante, iOS puede no hacer sonar el aviso). Para que pueda pitar, toca la pantalla una vez después de abrirla. El iPhone no deja vibrar a las apps web.
+
+No puedes vigilar dos veces el mismo tren en el mismo trayecto y día: así no te llegan avisos repetidos.
+
 Además, un **mapa** 🗺️ enseña el trayecto del tren: las paradas unidas con líneas (continua = ya recorrido, discontinua = por recorrer) y un punto donde está el tren ahora (rojo = GPS de Renfe; naranja = estimado con el horario y el retraso).
 
 Cubre AVE, Avant, Avlo, Alvia, Intercity, Media Distancia y Regionales de Renfe. Cercanías no está incluido.

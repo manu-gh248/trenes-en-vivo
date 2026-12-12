@@ -61,17 +61,17 @@ describe("vigilante", () => {
     const { log, checks } = simulate(w, fakeLive(8), "12:00", "23:00");
     console.table(log);
 
-    // 1) Aviso en la estación de salida: 10 min antes de 18:29 (18:21 + 8).
-    expect(log[0]).toMatchObject({ at: "18:19", title: "🚆 Intercity 04140 · Valladolid-Campo Grande" });
-    expect(log[0].body).toBe("Llega en 10 min (18:29). Retraso: +8 min.");
+    // 1) Aviso en la estación de salida: 10 min (+3 de margen) antes de 18:29 (18:21 + 8).
+    expect(log[0]).toMatchObject({ at: "18:16", title: "🚆 Intercity 04140 · Valladolid-Campo Grande" });
+    expect(log[0].body).toBe("Llega en 13 min (18:29). Retraso: +8 min.");
     // 2) Sale de Valladolid (18:23 + 8 = 18:31).
     expect(log[1]).toMatchObject({ at: "18:31", title: "🚄 Intercity 04140 ha salido de Valladolid-Campo Grande" });
     expect(log[1].body).toContain("Llegada estimada a Madrid-Chamartín-Clara Campoamor: 19:32");
     // 3) Partes cada 15 min.
     expect(log[2]).toMatchObject({ at: "18:46", title: "🕒 Intercity 04140 → Madrid-Chamartín-Clara Campoamor" });
     expect(log[3].at).toBe("19:01");
-    // 4) Aviso de llegada 15 min antes de 19:32.
-    expect(log[4]).toMatchObject({ at: "19:17", title: "📍 Madrid-Chamartín-Clara Campoamor en 15 min" });
+    // 4) Aviso de llegada 15 min (+3 de margen) antes de 19:32.
+    expect(log[4]).toMatchObject({ at: "19:14", title: "📍 Madrid-Chamartín-Clara Campoamor en 18 min" });
     expect(log).toHaveLength(5);
     expect(w.state).toBe("done");
     // Dormido hasta 1 h antes: pocas consultas a Renfe en todo el día.
@@ -82,16 +82,42 @@ describe("vigilante", () => {
     const w = makeWatch();
     const live = (now: number) => fakeLive(now < t("17:30") ? 0 : 25)(now);
     const { log } = simulate(w, live, "12:00", "23:00");
-    expect(log[0]).toMatchObject({ at: "18:36" }); // 18:21 + 25 − 10
+    expect(log[0]).toMatchObject({ at: "18:33" }); // 18:21 + 25 − 10 − 3
     expect(log[0].body).toContain("Retraso: +25 min");
   });
 
   it("sin datos en vivo usa el horario oficial", () => {
     const w = makeWatch();
     const { log } = simulate(w, () => null, "12:00", "23:00");
-    expect(log[0]).toMatchObject({ at: "18:11" });
+    expect(log[0]).toMatchObject({ at: "18:08" });
     expect(log[0].body).toContain("Sin datos en vivo");
     expect(log[1].at).toBe("18:26"); // 2 min de margen tras la salida programada
+  });
+
+  it("caso real del 10-dic: el retraso baja de golpe y aun así avisa con tus minutos", () => {
+    // Pides 45 min. El retraso baja de 8 a 5 min justo cuando tocaba avisar.
+    const w = makeWatch({ leadDest: 45 });
+    const live = (now: number) => fakeLive(now < t("18:45") ? 8 : 5)(now);
+    const { log } = simulate(w, live, "12:00", "23:00");
+    const dest = log.find((m) => m.title.startsWith("📍"))!;
+    const mins = Number(/en (\d+) min/.exec(dest.title)![1]);
+    expect(mins).toBeGreaterThanOrEqual(45);
+  });
+
+  it("cada tipo de aviso lleva su propia etiqueta (uno no tapa a otro)", () => {
+    const w = makeWatch();
+    const msgs: { tag: string; kind: string; important: boolean }[] = [];
+    const live = fakeLive(8);
+    for (let now = t("12:00"); now <= t("23:00"); now += 60) {
+      if (w.state === "done" || now < w.nextCheckAt) continue;
+      const ev = evaluate(w, live(now), now);
+      Object.assign(w, ev.update);
+      msgs.push(...ev.messages);
+    }
+    expect(msgs.map((m) => m.kind)).toEqual(["origin", "departed", "progress", "progress", "dest"]);
+    expect(msgs.find((m) => m.kind === "dest")).toMatchObject({ tag: "w-w1-dest", important: true });
+    expect(msgs.find((m) => m.kind === "progress")).toMatchObject({ tag: "w-w1-progress", important: false });
+    expect(new Set(msgs.filter((m) => m.important).map((m) => m.tag)).size).toBe(2);
   });
 
   it("tren cancelado: avisa y deja de vigilar", () => {
@@ -99,6 +125,7 @@ describe("vigilante", () => {
     const live: LiveInfo = { delaySec: null, lastStopId: null, nextStopId: null, nextEta: null, canceled: true, lat: null, lon: null, source: "gtfsrt" };
     const ev = evaluate(w, live, t("17:00"));
     expect(ev.messages[0].title).toContain("cancelado");
+    expect(ev.messages[0]).toMatchObject({ kind: "canceled", important: true });
     expect(ev.update.state).toBe("done");
   });
 
@@ -106,7 +133,7 @@ describe("vigilante", () => {
     const w = makeWatch();
     const live = fakeLive(0);
     let ev = evaluate(w, live(t("12:00")), t("12:00"));
-    expect(hhmm(ev.update.nextCheckAt!)).toBe("17:11"); // aviso a las 18:11 → despierta 1 h antes
+    expect(hhmm(ev.update.nextCheckAt!)).toBe("17:08"); // aviso a las 18:08 → despierta 1 h antes
     ev = evaluate(w, live(t("17:30")), t("17:30"));
     expect(ev.update.nextCheckAt! - t("17:30")).toBe(300);
     ev = evaluate(w, live(t("18:05")), t("18:05"));

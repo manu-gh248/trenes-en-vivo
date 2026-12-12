@@ -2,6 +2,7 @@ import { createECDH, createPublicKey, verify } from "node:crypto";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error: http_ece no trae tipos
 import ece from "http_ece";
+import { pushTopic } from "../src/index";
 import { b64urlDecode, b64urlEncode, encryptPayload, vapidAuthorization } from "../src/push";
 
 describe("Web Push", () => {
@@ -42,5 +43,13 @@ describe("Web Push", () => {
     const nodeKey = createPublicKey({ key: { ...jwk, d: undefined, key_ops: undefined } as JsonWebKey, format: "jwk" });
     const ok = verify("sha256", Buffer.from(`${m[1]}.${m[2]}`), { key: nodeKey, dsaEncoding: "ieee-p1363" }, b64urlDecode(m[3]));
     expect(ok).toBe(true);
+  });
+
+  it("cada tipo de aviso tiene su propio Topic (máx. 32 caracteres válidos)", () => {
+    const id = "4f1c2a9e-7b3d-4e8a-9c21-0d5e6f7a8b9c";
+    const kinds = ["origin", "departed", "progress", "dest", "canceled"] as const;
+    const topics = kinds.map((k) => pushTopic(id, k));
+    expect(new Set(topics).size).toBe(kinds.length);
+    for (const tp of topics) expect(tp).toMatch(/^[A-Za-z0-9_-]{1,32}$/);
   });
 });

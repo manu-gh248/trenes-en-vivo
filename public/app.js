@@ -185,6 +185,102 @@ $("btn-test").onclick = () => busy($("btn-test"), "Enviando…", async () => {
   }
 });
 
+// --- Alerta con sonido cuando la app está abierta ----------------------------------
+// Con la app delante, iOS puede no hacer sonar el aviso del sistema.
+// Por eso, si llega un aviso importante, la app enseña una alerta grande y pita.
+const IMPORTANT = new Set(["origin", "dest", "canceled"]);
+let audioCtx = null;
+
+// iOS solo deja sonar audio si has tocado la pantalla al menos una vez.
+function unlockAudio() {
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state !== "running") audioCtx.resume();
+  } catch { /* sin sonido: queda la alerta en pantalla */ }
+}
+for (const ev of ["pointerdown", "touchend", "keydown"]) document.addEventListener(ev, unlockAudio, { passive: true });
+
+/** Tres tandas de pitidos (unos 3 segundos). */
+function beep() {
+  if (!audioCtx) return;
+  try {
+    // iOS 17+: que suene aunque el iPhone esté en modo silencio.
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+    audioCtx.resume();
+    const t0 = audioCtx.currentTime + 0.05;
+    for (let r = 0; r < 3; r++) {
+      for (let i = 0; i < 3; i++) {
+        const start = t0 + r * 1.1 + i * 0.22;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = i === 2 ? 1320 : 880;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.6, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.2);
+      }
+    }
+  } catch { /* sin sonido: queda la alerta en pantalla */ }
+}
+
+// Avisos ya enseñados, para no repetirlos (se guardan en el iPhone).
+const seenAlerts = new Set(JSON.parse(localStorage.getItem("alertsSeen") || "[]"));
+function markSeen(key) {
+  seenAlerts.add(key);
+  localStorage.setItem("alertsSeen", JSON.stringify([...seenAlerts].slice(-50)));
+}
+
+let alarmTimer = null;
+function stopAlarm() {
+  clearInterval(alarmTimer);
+  alarmTimer = null;
+  if (navigator.audioSession) navigator.audioSession.type = "auto";
+}
+function ring() {
+  beep();
+  navigator.vibrate?.([400, 200, 400, 200, 400]); // el iPhone no deja vibrar a las apps web; Android sí
+}
+function showAlarm(key, title, body) {
+  if (!key || seenAlerts.has(key)) return;
+  markSeen(key);
+  $("alarm-title").textContent = title;
+  $("alarm-body").textContent = body;
+  $("alarm").hidden = false;
+  ring();
+  // Repite cada 5 s hasta que toques "Entendido" (como mucho, 1 minuto).
+  clearInterval(alarmTimer);
+  let n = 0;
+  alarmTimer = setInterval(() => {
+    if (++n >= 12 || $("alarm").hidden) stopAlarm();
+    else ring();
+  }, 5000);
+}
+$("alarm-ok").onclick = () => {
+  $("alarm").hidden = true;
+  stopAlarm();
+  loadWatches();
+};
+
+// El "cartero" (sw.js) nos cuenta cada aviso que llega mientras la app está abierta.
+navigator.serviceWorker?.addEventListener("message", (e) => {
+  const m = e.data;
+  if (m?.type !== "push") return;
+  if (m.important && !document.hidden) showAlarm(m.tag, m.title, m.body);
+  loadWatches();
+});
+
+/** Plan B: si un aviso importante es reciente y aún no lo has visto, lo enseñamos. */
+function checkMissedAlerts(watches) {
+  const now = Date.now() / 1000;
+  for (const w of watches) {
+    for (const h of w.history || []) {
+      if (IMPORTANT.has(h.kind) && now - h.at < 10 * 60) showAlarm(`w-${w.id}-${h.kind}`, h.title, h.body);
+    }
+  }
+}
+
 // --- Fecha --------------------------------------------------------------------------
 function syncDateChips() {
   for (const chip of document.querySelectorAll(".chip[data-day]")) {
@@ -629,6 +725,7 @@ async function loadWatches() {
   // Primero los activos; los terminados, al final.
   watches.sort((a, b) => (a.state === "done") - (b.state === "done"));
   $("watches").replaceChildren(...watches.map(watchNode));
+  if (!document.hidden) checkMissedAlerts(watches);
   return true;
 }
 
